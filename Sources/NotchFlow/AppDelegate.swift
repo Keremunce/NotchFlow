@@ -72,8 +72,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
 
-        menu.addItem(.separator())
-
         let screenMenuItem = NSMenuItem(title: "Hedef Ekran", action: nil, keyEquivalent: "")
         let screenSubmenu = NSMenu()
         for mode in ScreenTargetMode.allCases {
@@ -87,6 +85,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(screenMenuItem)
 
         menu.addItem(.separator())
+
+        let restartItem = NSMenuItem(title: "NotchFlow'u Yeniden Başlat", action: #selector(restartApp), keyEquivalent: "")
+        restartItem.target = self
+        menu.addItem(restartItem)
 
         let quitItem = NSMenuItem(title: "NotchFlow'dan Çık", action: #selector(quitApp), keyEquivalent: "q")
         quitItem.target = self
@@ -107,6 +109,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let raw = sender.representedObject as? String,
               let mode = ScreenTargetMode(rawValue: raw) else { return }
         windowController.screenMode = mode
+    }
+
+    @objc private func restartApp() {
+        let launcher = Process()
+        launcher.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        launcher.arguments = ["-n", Bundle.main.bundleURL.path]
+        do {
+            try launcher.run()
+            NSApp.terminate(nil)
+        } catch {
+            NSLog("NotchFlow yeniden başlatılamadı: %@", error.localizedDescription)
+        }
     }
 
     @objc private func quitApp() {

@@ -170,10 +170,10 @@ struct NotchRootView: View {
                             }
                         } label: {
                             Text(tab.rawValue)
-                                .font(.system(size: 10.5, weight: selected ? .semibold : .medium))
-                                .foregroundStyle(selected ? .white : .white.opacity(0.50))
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 3.5)
+                                .font(.system(size: 11, weight: selected ? .semibold : .medium))
+                                .foregroundStyle(selected ? .white : .white.opacity(0.58))
+                                .padding(.horizontal, 13)
+                                .padding(.vertical, 6)
                                 .background(
                                     selected ? Color.white.opacity(0.14) : Color.clear,
                                     in: Capsule()
@@ -182,8 +182,9 @@ struct NotchRootView: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(2)
-                .background(Color.white.opacity(0.05), in: Capsule())
+                .padding(3)
+                .background(Color.white.opacity(0.055), in: Capsule())
+                .overlay(Capsule().stroke(Color.white.opacity(0.07), lineWidth: 0.7))
 
                 Spacer()
 
@@ -211,9 +212,9 @@ struct NotchRootView: View {
                 .buttonStyle(.plain)
                 .help("Kapat (⌥⌘N)")
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 22)
             .padding(.top, max(notchHeight + 2, 12))
-            .padding(.bottom, 4)
+            .padding(.bottom, 8)
 
             Group {
                 switch windowController.activeTab {
