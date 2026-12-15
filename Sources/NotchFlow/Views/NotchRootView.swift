@@ -1,0 +1,240 @@
+import NotchFlowCore
+import SwiftUI
+
+/// Root Dynamic Island container anchored top-center inside NotchPanel.
+struct NotchRootView: View {
+    @ObservedObject var windowController: NotchWindowController
+    @ObservedObject var mediaController: MediaController
+    @ObservedObject var focusStore: FocusStore
+
+    private var hasActiveMedia: Bool {
+        mediaController.currentTrack != nil
+    }
+
+    private var hasRunningTimer: Bool {
+        focusStore.focus.isRunning
+    }
+
+    private var isLiveActivityCompact: Bool {
+        !windowController.isExpanded && (hasActiveMedia || hasRunningTimer)
+    }
+
+    private var currentSize: CGSize {
+        let metrics = windowController.metrics
+        if windowController.isExpanded {
+            return metrics.expandedIslandSize
+        }
+        if isLiveActivityCompact {
+            return metrics.compactSize(
+                hasLeftWing: hasActiveMedia || hasRunningTimer,
+                hasRightWing: hasActiveMedia || hasRunningTimer,
+                wingWidth: hasRunningTimer && hasActiveMedia ? 56 : 44
+            )
+        }
+        // Idle collapsed state: melt inside the physical hardware notch,
+        // or show a very subtle thin pill on non-notched external displays.
+        if metrics.hasHardwareNotch {
+            return CGSize(width: metrics.notchWidth, height: metrics.notchHeight)
+        } else {
+            return CGSize(width: 112, height: 18)
+        }
+    }
+
+    private var topRadius: CGFloat {
+        if windowController.isExpanded { return 12 }
+        return isLiveActivityCompact ? 8 : 6
+    }
+
+    private var bottomRadius: CGFloat {
+        if windowController.isExpanded { return 22 }
+        return isLiveActivityCompact ? 13 : 9
+    }
+
+    var body: some View {
+        let metrics = windowController.metrics
+        let shape = NotchShape(topRadius: topRadius, bottomRadius: bottomRadius)
+
+        ZStack(alignment: .top) {
+            Color.clear
+
+            ZStack(alignment: .top) {
+                // Pure #000000 body + subtle artwork ambient glow when expanded
+                shape
+                    .fill(Color.black)
+                    .overlay {
+                        if windowController.isExpanded, mediaController.currentTrack != nil {
+                            RadialGradient(
+                                colors: [
+                                    mediaController.accentColor.opacity(0.22),
+                                    Color.clear
+                                ],
+                                center: UnitPoint(x: 0.22, y: 0.45),
+                                startRadius: 6,
+                                endRadius: 190
+                            )
+                            .clipShape(shape)
+                        }
+                    }
+                    .overlay {
+                        if windowController.isExpanded || isLiveActivityCompact || !metrics.hasHardwareNotch {
+                            shape.stroke(Color.white.opacity(windowController.isExpanded ? 0.11 : 0.08), lineWidth: 0.75)
+                        }
+                    }
+                    .shadow(
+                        color: Color.black.opacity(windowController.isExpanded ? 0.55 : 0.22),
+                        radius: windowController.isExpanded ? 18 : 6,
+                        y: windowController.isExpanded ? 8 : 2
+                    )
+
+                if windowController.isExpanded {
+                    expandedContent(notchHeight: metrics.notchHeight)
+                        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
+                } else if isLiveActivityCompact {
+                    compactLiveActivityContent(notchWidth: metrics.notchWidth, notchHeight: metrics.notchHeight)
+                        .transition(.opacity)
+                } else if !metrics.hasHardwareNotch {
+                    // Subtle resting pill dot on external monitor
+                    Capsule()
+                        .fill(Color.white.opacity(0.22))
+                        .frame(width: 30, height: 3)
+                        .padding(.top, 7.5)
+                }
+            }
+            .frame(width: currentSize.width, height: currentSize.height)
+            .animation(.spring(response: 0.34, dampingFraction: 0.82), value: windowController.isExpanded)
+            .animation(.spring(response: 0.32, dampingFraction: 0.85), value: isLiveActivityCompact)
+            .animation(.spring(response: 0.32, dampingFraction: 0.85), value: currentSize)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .ignoresSafeArea()
+    }
+
+    @ViewBuilder
+    private func compactLiveActivityContent(notchWidth: CGFloat, notchHeight: CGFloat) -> some View {
+        HStack(spacing: 0) {
+            // Left Wing: Artwork or Focus indicator
+            HStack(spacing: 4) {
+                if let art = mediaController.artworkImage {
+                    Image(nsImage: art)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .frame(width: 19, height: 19)
+                        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                } else if let track = mediaController.currentTrack {
+                    Image(systemName: track.source == .spotify ? "dot.radiowaves.left.and.right" : "music.note")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(mediaController.accentColor)
+                } else if hasRunningTimer {
+                    Circle()
+                        .fill(Color.orange)
+                        .frame(width: 7, height: 7)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.trailing, 8)
+
+            // Center spacer reserved for physical MacBook notch
+            Spacer()
+                .frame(width: notchWidth)
+
+            // Right Wing: Live equalizer and/or running focus countdown
+            HStack(spacing: 5) {
+                if hasRunningTimer {
+                    Text(focusStore.formattedRemaining)
+                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(.orange)
+                }
+                if let track = mediaController.currentTrack {
+                    EqualizerView(isPlaying: track.isPlaying, color: mediaController.accentColor)
+                        .scaleEffect(0.82)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, 8)
+        }
+        .frame(height: notchHeight)
+        .padding(.horizontal, 10)
+    }
+
+    @ViewBuilder
+    private func expandedContent(notchHeight: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            // Top bar tucked cleanly under the hardware notch
+            HStack(spacing: 6) {
+                HStack(spacing: 2) {
+                    ForEach(IslandTab.allCases, id: \.self) { tab in
+                        let selected = windowController.activeTab == tab
+                        Button {
+                            withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
+                                windowController.activeTab = tab
+                            }
+                        } label: {
+                            Text(tab.rawValue)
+                                .font(.system(size: 10.5, weight: selected ? .semibold : .medium))
+                                .foregroundStyle(selected ? .white : .white.opacity(0.50))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 3.5)
+                                .background(
+                                    selected ? Color.white.opacity(0.14) : Color.clear,
+                                    in: Capsule()
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(2)
+                .background(Color.white.opacity(0.05), in: Capsule())
+
+                Spacer()
+
+                Button {
+                    windowController.isPinned.toggle()
+                } label: {
+                    Image(systemName: windowController.isPinned ? "pin.fill" : "pin")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(windowController.isPinned ? .orange : .white.opacity(0.45))
+                        .frame(width: 22, height: 22)
+                        .background(Color.white.opacity(0.06), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .help(windowController.isPinned ? "Sabitlemeyi kaldır" : "Açık sabitle")
+
+                Button {
+                    windowController.collapse()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.50))
+                        .frame(width: 22, height: 22)
+                        .background(Color.white.opacity(0.06), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .help("Kapat (⌥⌘N)")
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, max(notchHeight + 2, 12))
+            .padding(.bottom, 4)
+
+            Group {
+                switch windowController.activeTab {
+                case .media:
+                    MediaExpandedView(
+                        mediaController: mediaController,
+                        focusStore: focusStore,
+                        onSwitchToFocus: {
+                            withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
+                                windowController.activeTab = .focus
+                            }
+                        }
+                    )
+                case .focus:
+                    FocusView(
+                        focusStore: focusStore,
+                        windowController: windowController
+                    )
+                }
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+        }
+    }
+}
