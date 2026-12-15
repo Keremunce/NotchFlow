@@ -27,6 +27,7 @@ echo "Packaging ${BUNDLE_DIR}..."
 rm -rf "$BUNDLE_DIR"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 cp "$BIN_PATH" "$MACOS_DIR/${APP_NAME}"
+cp "$ROOT_DIR/Assets/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
 chmod +x "$MACOS_DIR/${APP_NAME}"
 
 cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
@@ -48,6 +49,8 @@ cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
     <string>NotchFlow</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleShortVersionString</key>
     <string>1.0.0</string>
     <key>CFBundleVersion</key>

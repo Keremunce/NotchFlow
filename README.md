@@ -1,5 +1,7 @@
 # NotchFlow
 
+<p align="center"><img src="Assets/AppIcon.png" alt="NotchFlow app icon" width="180"></p>
+
 A lightweight macOS notch companion for live music controls and focus sessions.
 
 ## Features
