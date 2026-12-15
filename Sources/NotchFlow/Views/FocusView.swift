@@ -13,9 +13,6 @@ struct FocusView: View {
         HStack(spacing: 12) {
             focusColumn
         }
-        .padding(.horizontal, 22)
-        .padding(.bottom, 18)
-        .padding(.top, 8)
         .onAppear {
             draftGoal = focusStore.focus.goalText
         }
@@ -29,7 +26,7 @@ struct FocusView: View {
 
     private var focusColumn: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 7) {
+            HStack(spacing: 9) {
                 ForEach(FocusPreset.allCases) { preset in
                     let isSelected = focusStore.focus.preset == preset
                     Button {

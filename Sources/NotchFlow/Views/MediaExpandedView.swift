@@ -1,13 +1,9 @@
 import NotchFlowCore
 import SwiftUI
 
-/// Alcove-inspired expanded Now Playing view with interactive scrubbing, artwork glow,
-/// playback controls, and a whisper-thin focus timer status pill.
+/// Expanded Now Playing view with interactive scrubbing, artwork glow, and playback controls.
 struct MediaExpandedView: View {
     @ObservedObject var mediaController: MediaController
-    @ObservedObject var focusStore: FocusStore
-    let onSwitchToFocus: () -> Void
-
     @State private var isDraggingScrubber = false
     @State private var dragPosition: TimeInterval = 0
 
@@ -19,11 +15,7 @@ struct MediaExpandedView: View {
                 emptyMediaView
             }
 
-            bottomStatusBar
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 12)
-        .padding(.top, 4)
     }
 
     @ViewBuilder
@@ -195,40 +187,6 @@ struct MediaExpandedView: View {
             Spacer()
         }
         .padding(.vertical, 8)
-    }
-
-    private var bottomStatusBar: some View {
-        HStack(spacing: 8) {
-            Button(action: onSwitchToFocus) {
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(focusStore.focus.isRunning ? Color.orange : Color.white.opacity(0.3))
-                        .frame(width: 6, height: 6)
-                    if focusStore.focus.isRunning {
-                        Text(focusStore.formattedRemaining)
-                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(.orange)
-                        if !focusStore.focus.goalText.isEmpty {
-                            Text("· \(focusStore.focus.goalText)")
-                                .font(.system(size: 10.5))
-                                .foregroundStyle(.white.opacity(0.65))
-                                .lineLimit(1)
-                        }
-                    } else {
-                        Text("BRAC Odak")
-                            .font(.system(size: 10.5, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.55))
-                    }
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3.5)
-                .background(Color.white.opacity(0.06), in: Capsule())
-            }
-            .buttonStyle(.plain)
-
-            Spacer()
-
-        }
     }
 
     private func sourceSymbol(_ source: MediaSource) -> String {

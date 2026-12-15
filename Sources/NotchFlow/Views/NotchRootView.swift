@@ -41,12 +41,12 @@ struct NotchRootView: View {
     }
 
     private var topRadius: CGFloat {
-        if windowController.isExpanded { return 12 }
+        if windowController.isExpanded { return 24 }
         return isLiveActivityCompact ? 8 : 6
     }
 
     private var bottomRadius: CGFloat {
-        if windowController.isExpanded { return 22 }
+        if windowController.isExpanded { return 24 }
         return isLiveActivityCompact ? 13 : 9
     }
 
@@ -158,7 +158,8 @@ struct NotchRootView: View {
 
     @ViewBuilder
     private func expandedContent(notchHeight: CGFloat) -> some View {
-        VStack(spacing: 0) {
+        VStack(spacing: 10) {
+            // Shared expanded container: tabs above the active view with a clear gap.
             // Top bar tucked cleanly under the hardware notch
             HStack(spacing: 6) {
                 HStack(spacing: 2) {
@@ -212,22 +213,12 @@ struct NotchRootView: View {
                 .buttonStyle(.plain)
                 .help("Kapat (⌥⌘N)")
             }
-            .padding(.horizontal, 22)
             .padding(.top, max(notchHeight + 2, 12))
-            .padding(.bottom, 8)
 
             Group {
                 switch windowController.activeTab {
                 case .media:
-                    MediaExpandedView(
-                        mediaController: mediaController,
-                        focusStore: focusStore,
-                        onSwitchToFocus: {
-                            withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
-                                windowController.activeTab = .focus
-                            }
-                        }
-                    )
+                    MediaExpandedView(mediaController: mediaController)
                 case .focus:
                     FocusView(
                         focusStore: focusStore,
@@ -237,5 +228,8 @@ struct NotchRootView: View {
             }
             .frame(maxHeight: .infinity, alignment: .top)
         }
+        .padding(.horizontal, 44)
+        .padding(.bottom, 18)
+        .padding(.top, 8)
     }
 }
