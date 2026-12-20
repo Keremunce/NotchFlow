@@ -100,4 +100,12 @@ public struct FocusState: Equatable, Codable, Sendable {
         let seconds = total % 60
         return String(format: "%02d:%02d", minutes, seconds)
     }
+
+    /// Formats remaining time in whole minutes as a bare number (e.g. `89`, `1`), rounded up.
+    public func formattedRemainingMinutes(at now: Date = Date()) -> String {
+        let remaining = remainingSeconds(at: now)
+        guard remaining > 0 else { return "0" }
+        let minutes = Int(ceil(remaining / 60.0))
+        return "\(minutes)"
+    }
 }

@@ -7,16 +7,26 @@ struct NotchRootView: View {
     @ObservedObject var mediaController: MediaController
     @ObservedObject var focusStore: FocusStore
 
+    @State private var shakeOffset: CGFloat = 0
+
     private var hasActiveMedia: Bool {
         mediaController.currentTrack != nil
+    }
+
+    private var isMusicPlaying: Bool {
+        mediaController.currentTrack?.isPlaying == true
     }
 
     private var hasRunningTimer: Bool {
         focusStore.focus.isRunning
     }
 
+    private var isShowingCompletion: Bool {
+        focusStore.showCompletionBanner
+    }
+
     private var isLiveActivityCompact: Bool {
-        !windowController.isExpanded && (hasActiveMedia || hasRunningTimer)
+        !windowController.isExpanded && (hasActiveMedia || hasRunningTimer || isShowingCompletion)
     }
 
     private var currentSize: CGSize {
@@ -25,10 +35,22 @@ struct NotchRootView: View {
             return metrics.expandedIslandSize
         }
         if isLiveActivityCompact {
+            let rightWingWidth: CGFloat
+            if isShowingCompletion && hasActiveMedia {
+                rightWingWidth = 68
+            } else if isShowingCompletion {
+                rightWingWidth = 52
+            } else if hasRunningTimer && hasActiveMedia {
+                rightWingWidth = isMusicPlaying ? 54 : 78
+            } else if hasRunningTimer {
+                rightWingWidth = 56
+            } else {
+                rightWingWidth = 44
+            }
             return metrics.compactSize(
-                hasLeftWing: hasActiveMedia || hasRunningTimer,
-                hasRightWing: hasActiveMedia || hasRunningTimer,
-                wingWidth: hasRunningTimer && hasActiveMedia ? 56 : 44
+                hasLeftWing: hasActiveMedia || hasRunningTimer || isShowingCompletion,
+                hasRightWing: hasActiveMedia || hasRunningTimer || isShowingCompletion,
+                wingWidth: rightWingWidth
             )
         }
         // Idle collapsed state: melt inside the physical hardware notch,
@@ -77,7 +99,10 @@ struct NotchRootView: View {
                     }
                     .overlay {
                         if windowController.isExpanded || isLiveActivityCompact || !metrics.hasHardwareNotch {
-                            shape.stroke(Color.white.opacity(windowController.isExpanded ? 0.11 : 0.08), lineWidth: 0.75)
+                            let strokeColor = isShowingCompletion
+                                ? Color.green.opacity(0.45)
+                                : Color.white.opacity(windowController.isExpanded ? 0.11 : 0.08)
+                            shape.stroke(strokeColor, lineWidth: isShowingCompletion ? 1.0 : 0.75)
                         }
                     }
                     .shadow(
@@ -101,9 +126,13 @@ struct NotchRootView: View {
                 }
             }
             .frame(width: currentSize.width, height: currentSize.height)
+            .offset(x: shakeOffset)
             .animation(.spring(response: 0.34, dampingFraction: 0.82), value: windowController.isExpanded)
             .animation(.spring(response: 0.32, dampingFraction: 0.85), value: isLiveActivityCompact)
             .animation(.spring(response: 0.32, dampingFraction: 0.85), value: currentSize)
+            .onChange(of: focusStore.completionShakeTrigger) { _, _ in
+                runNotchShake()
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .ignoresSafeArea()
@@ -124,6 +153,10 @@ struct NotchRootView: View {
                     Image(systemName: track.source == .spotify ? "dot.radiowaves.left.and.right" : "music.note")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(mediaController.accentColor)
+                } else if isShowingCompletion {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.green)
                 } else if hasRunningTimer {
                     Circle()
                         .fill(Color.orange)
@@ -137,23 +170,30 @@ struct NotchRootView: View {
             Spacer()
                 .frame(width: notchWidth)
 
-            // Right Wing: Live equalizer and/or running focus countdown
-            HStack(spacing: 5) {
-                if hasRunningTimer {
-                    Text(focusStore.formattedRemaining)
+            // Right Wing: Live equalizer and/or running focus countdown or completion badge
+            HStack(spacing: 4) {
+                if isShowingCompletion {
+                    Text("Bitti")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(.green)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                } else if hasRunningTimer {
+                    Text(isMusicPlaying ? focusStore.formattedRemainingMinutes : focusStore.formattedRemaining)
                         .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                         .foregroundStyle(.orange)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
                 if let track = mediaController.currentTrack {
-                    EqualizerView(isPlaying: track.isPlaying, color: mediaController.accentColor)
-                        .scaleEffect(0.82)
+                    EqualizerView(isPlaying: track.isPlaying, color: mediaController.accentColor, compact: true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, 8)
+            .padding(.leading, 6)
         }
         .frame(height: notchHeight)
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 8)
     }
 
     @ViewBuilder
@@ -231,5 +271,23 @@ struct NotchRootView: View {
         .padding(.horizontal, 44)
         .padding(.bottom, 18)
         .padding(.top, 8)
+    }
+
+    private func runNotchShake() {
+        let keyframes: [(offset: CGFloat, delay: TimeInterval)] = [
+            (7, 0.00),
+            (-7, 0.07),
+            (5, 0.14),
+            (-4, 0.21),
+            (2, 0.28),
+            (0, 0.35)
+        ]
+        for frame in keyframes {
+            DispatchQueue.main.asyncAfter(deadline: .now() + frame.delay) {
+                withAnimation(.easeInOut(duration: 0.065)) {
+                    shakeOffset = frame.offset
+                }
+            }
+        }
     }
 }

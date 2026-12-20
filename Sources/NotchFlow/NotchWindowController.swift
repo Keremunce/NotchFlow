@@ -73,7 +73,7 @@ final class NotchWindowController: ObservableObject {
         installMouseMonitors()
 
         focusStore.onFocusCompleted = { [weak self] in
-            self?.expandTemporarilyForCompletion()
+            self?.notifyFocusCompleted()
         }
     }
 
@@ -118,19 +118,13 @@ final class NotchWindowController: ObservableObject {
         }
     }
 
-    func expandTemporarilyForCompletion() {
-        activeTab = .focus
-        expand(pinned: false)
-        completionAutoCollapseWorkItem?.cancel()
-        let item = DispatchWorkItem { [weak self] in
-            guard let self, !self.isPinned, !self.isEditingText else { return }
-            let mouseLoc = NSEvent.mouseLocation
-            if !self.metrics.expandedHitRect.contains(mouseLoc) {
-                self.collapse()
-            }
+    /// Silent, non-intrusive completion notification: if the island is already expanded,
+    /// switch to the Focus tab to show the completion state; otherwise keep it compact and let
+    /// the notch shake + subtle completion pill notify quietly without stealing screen space.
+    func notifyFocusCompleted() {
+        if isExpanded {
+            activeTab = .focus
         }
-        completionAutoCollapseWorkItem = item
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5.0, execute: item)
     }
 
     func updateScreenGeometry() {

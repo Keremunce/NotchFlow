@@ -9,12 +9,15 @@ final class FocusStore: ObservableObject {
     @Published private(set) var focus: FocusState
     @Published private(set) var now: Date = Date()
     @Published var justCompletedFocus: Bool = false
+    @Published private(set) var showCompletionBanner: Bool = false
+    @Published private(set) var completionShakeTrigger: Int = 0
 
     var onFocusCompleted: (() -> Void)?
 
     private let defaults = UserDefaults.standard
     private let focusStorageKey = "notchflow.focus.state.v1"
     private var tickTimer: Timer?
+    private var completionBannerWorkItem: DispatchWorkItem?
 
     init() {
         if let data = defaults.data(forKey: focusStorageKey),
@@ -37,11 +40,16 @@ final class FocusStore: ObservableObject {
         focus.formattedRemaining(at: now)
     }
 
+    var formattedRemainingMinutes: String {
+        focus.formattedRemainingMinutes(at: now)
+    }
+
     var focusProgress: Double {
         focus.progress(at: now)
     }
 
     func selectPreset(_ preset: FocusPreset) {
+        dismissCompletionBanner()
         justCompletedFocus = false
         focus.selectPreset(preset)
         saveFocus()
@@ -54,6 +62,7 @@ final class FocusStore: ObservableObject {
     }
 
     func toggleFocusRunning() {
+        dismissCompletionBanner()
         justCompletedFocus = false
         if focus.isRunning {
             focus.pause(now: Date())
@@ -66,6 +75,7 @@ final class FocusStore: ObservableObject {
     }
 
     func resetFocus() {
+        dismissCompletionBanner()
         justCompletedFocus = false
         focus.reset()
         now = Date()
@@ -98,8 +108,30 @@ final class FocusStore: ObservableObject {
             justCompletedFocus = true
             saveFocus()
             syncTimer()
-            NSSound(named: "Glass")?.play()
+            triggerSilentCompletionBanner()
             onFocusCompleted?()
+        }
+    }
+
+    private func triggerSilentCompletionBanner() {
+        completionBannerWorkItem?.cancel()
+        showCompletionBanner = true
+        completionShakeTrigger += 1
+
+        let item = DispatchWorkItem { [weak self] in
+            Task { @MainActor in
+                self?.dismissCompletionBanner()
+            }
+        }
+        completionBannerWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4.5, execute: item)
+    }
+
+    private func dismissCompletionBanner() {
+        completionBannerWorkItem?.cancel()
+        completionBannerWorkItem = nil
+        if showCompletionBanner {
+            showCompletionBanner = false
         }
     }
 

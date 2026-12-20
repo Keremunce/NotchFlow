@@ -150,12 +150,17 @@ struct NotchFlowCoreTestRunner {
             var state = FocusState(preset: .twentyFive, goalText: "Sample project")
 
             checkEqual(state.formattedRemaining(at: t0), "25:00", "initial formatted")
+            checkEqual(state.formattedRemainingMinutes(at: t0), "25", "initial formatted minutes")
             state.startOrResume(now: t0)
             check(state.isRunning, "isRunning")
 
             let t1 = t0.addingTimeInterval(90)
             checkApprox(state.remainingSeconds(at: t1), 25 * 60 - 90, accuracy: 0.01, "remaining at t1")
             checkEqual(state.formattedRemaining(at: t1), "23:30", "formatted at t1")
+            checkEqual(state.formattedRemainingMinutes(at: t1), "24", "formatted minutes at t1")
+
+            let tNearEnd = t0.addingTimeInterval(25 * 60 - 25)
+            checkEqual(state.formattedRemainingMinutes(at: tNearEnd), "1", "formatted minutes under 1m")
 
             state.pause(now: t1)
             check(!state.isRunning, "!isRunning")
@@ -167,12 +172,13 @@ struct NotchFlowCoreTestRunner {
             check(state.completeIfNeeded(now: tEnd), "completeIfNeeded")
             check(!state.isRunning, "!isRunning after complete")
             checkApprox(state.remainingSeconds(at: tEnd), 0, accuracy: 0.01, "remaining at tEnd")
+            checkEqual(state.formattedRemainingMinutes(at: tEnd), "0", "formatted minutes at end")
         }
 
         if failures > 0 {
             fputs("Total failures: \(failures)\n", stderr)
             exit(1)
         }
-        print("All 9 NotchFlowCore tests passed!")
+        print("All 8 NotchFlowCore tests passed!")
     }
 }
