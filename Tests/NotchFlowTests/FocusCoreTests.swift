@@ -145,10 +145,16 @@ struct NotchFlowCoreTestRunner {
             checkEqual(snapshot?.artworkURL?.absoluteString, "https://i.ytimg.com/vi/5qap5aO4i9A/hqdefault.jpg", "thumbnailURL")
         }
 
-        run("testFocusTimerLifecycle") {
+        run("testFocusTimerLifecycleAndBreakCycle") {
+            checkEqual(FocusPreset.five.breakMinutes, 1, "5m break")
+            checkEqual(FocusPreset.twentyFive.breakMinutes, 5, "25m break")
+            checkEqual(FocusPreset.fifty.breakMinutes, 10, "50m break")
+            checkEqual(FocusPreset.ninety.breakMinutes, 20, "90m break")
+
             let t0 = Date(timeIntervalSince1970: 1_700_000_000)
             var state = FocusState(preset: .twentyFive, goalText: "Sample project")
 
+            checkEqual(state.phase, .focus, "initial phase")
             checkEqual(state.formattedRemaining(at: t0), "25:00", "initial formatted")
             checkEqual(state.formattedRemainingMinutes(at: t0), "25", "initial formatted minutes")
             state.startOrResume(now: t0)
@@ -166,19 +172,38 @@ struct NotchFlowCoreTestRunner {
             check(!state.isRunning, "!isRunning")
             checkApprox(state.remainingWhenPaused, 25 * 60 - 90, accuracy: 0.01, "remainingWhenPaused")
 
+            // Completing focus transitions automatically into running 5m break
             let t2 = t1.addingTimeInterval(300)
             state.startOrResume(now: t2)
-            let tEnd = t2.addingTimeInterval(25 * 60 - 90)
-            check(state.completeIfNeeded(now: tEnd), "completeIfNeeded")
-            check(!state.isRunning, "!isRunning after complete")
-            checkApprox(state.remainingSeconds(at: tEnd), 0, accuracy: 0.01, "remaining at tEnd")
-            checkEqual(state.formattedRemainingMinutes(at: tEnd), "0", "formatted minutes at end")
+            let tFocusEnd = t2.addingTimeInterval(25 * 60 - 90)
+            checkEqual(state.completeIfNeeded(now: tFocusEnd), .startedBreak, "focus -> break")
+            checkEqual(state.phase, .onBreak, "phase onBreak")
+            check(state.isRunning, "break auto-starts")
+            checkEqual(state.formattedRemaining(at: tFocusEnd), "05:00", "5m break formatted")
+            checkEqual(state.formattedRemainingMinutes(at: tFocusEnd), "5", "5m break bare min")
+
+            // Completing break resets cleanly back to focus ready state
+            let tBreakEnd = tFocusEnd.addingTimeInterval(5 * 60)
+            checkEqual(state.completeIfNeeded(now: tBreakEnd), .finishedBreak, "break -> finished")
+            checkEqual(state.phase, .focus, "phase back to focus")
+            check(!state.isRunning, "stopped after break")
+            checkEqual(state.formattedRemaining(at: tBreakEnd), "25:00", "ready for next focus")
+        }
+
+        run("testLegacyFocusStateDecodingWithoutPhase") {
+            let legacyJSON = """
+            {"preset":50,"goalText":"Deep work","isRunning":false,"remainingWhenPaused":1200}
+            """.data(using: .utf8)!
+            let decoded = try? JSONDecoder().decode(FocusState.self, from: legacyJSON)
+            checkEqual(decoded?.preset, .fifty, "decoded preset")
+            checkEqual(decoded?.phase, .focus, "default phase for legacy JSON")
+            checkEqual(decoded?.goalText, "Deep work", "decoded goalText")
         }
 
         if failures > 0 {
             fputs("Total failures: \(failures)\n", stderr)
             exit(1)
         }
-        print("All 8 NotchFlowCore tests passed!")
+        print("All 9 NotchFlowCore tests passed!")
     }
 }

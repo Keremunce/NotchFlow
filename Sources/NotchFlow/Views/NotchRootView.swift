@@ -9,6 +9,8 @@ struct NotchRootView: View {
 
     @State private var shakeOffset: CGFloat = 0
 
+    private let breakBlue = Color(red: 0.25, green: 0.64, blue: 1.0)
+
     private var hasActiveMedia: Bool {
         mediaController.currentTrack != nil
     }
@@ -21,12 +23,20 @@ struct NotchRootView: View {
         focusStore.focus.isRunning
     }
 
-    private var isShowingCompletion: Bool {
-        focusStore.showCompletionBanner
+    private var timerAccentColor: Color {
+        focusStore.isOnBreak ? breakBlue : Color.orange
+    }
+
+    private var transitionBanner: FocusTransitionBanner? {
+        focusStore.transitionBanner
+    }
+
+    private var isShowingTransitionBanner: Bool {
+        transitionBanner != nil
     }
 
     private var isLiveActivityCompact: Bool {
-        !windowController.isExpanded && (hasActiveMedia || hasRunningTimer || isShowingCompletion)
+        !windowController.isExpanded && (hasActiveMedia || hasRunningTimer || isShowingTransitionBanner)
     }
 
     private var currentSize: CGSize {
@@ -36,9 +46,9 @@ struct NotchRootView: View {
         }
         if isLiveActivityCompact {
             let rightWingWidth: CGFloat
-            if isShowingCompletion && hasActiveMedia {
-                rightWingWidth = 68
-            } else if isShowingCompletion {
+            if isShowingTransitionBanner && hasActiveMedia {
+                rightWingWidth = 66
+            } else if isShowingTransitionBanner {
                 rightWingWidth = 52
             } else if hasRunningTimer && hasActiveMedia {
                 rightWingWidth = isMusicPlaying ? 54 : 78
@@ -48,8 +58,8 @@ struct NotchRootView: View {
                 rightWingWidth = 44
             }
             return metrics.compactSize(
-                hasLeftWing: hasActiveMedia || hasRunningTimer || isShowingCompletion,
-                hasRightWing: hasActiveMedia || hasRunningTimer || isShowingCompletion,
+                hasLeftWing: hasActiveMedia || hasRunningTimer || isShowingTransitionBanner,
+                hasRightWing: hasActiveMedia || hasRunningTimer || isShowingTransitionBanner,
                 wingWidth: rightWingWidth
             )
         }
@@ -99,10 +109,15 @@ struct NotchRootView: View {
                     }
                     .overlay {
                         if windowController.isExpanded || isLiveActivityCompact || !metrics.hasHardwareNotch {
-                            let strokeColor = isShowingCompletion
-                                ? Color.green.opacity(0.45)
-                                : Color.white.opacity(windowController.isExpanded ? 0.11 : 0.08)
-                            shape.stroke(strokeColor, lineWidth: isShowingCompletion ? 1.0 : 0.75)
+                            let strokeColor: Color = switch transitionBanner {
+                            case .breakStarted:
+                                breakBlue.opacity(0.60)
+                            case .breakFinished:
+                                Color.green.opacity(0.50)
+                            case nil:
+                                Color.white.opacity(windowController.isExpanded ? 0.11 : 0.08)
+                            }
+                            shape.stroke(strokeColor, lineWidth: isShowingTransitionBanner ? 1.0 : 0.75)
                         }
                     }
                     .shadow(
@@ -130,7 +145,7 @@ struct NotchRootView: View {
             .animation(.spring(response: 0.34, dampingFraction: 0.82), value: windowController.isExpanded)
             .animation(.spring(response: 0.32, dampingFraction: 0.85), value: isLiveActivityCompact)
             .animation(.spring(response: 0.32, dampingFraction: 0.85), value: currentSize)
-            .onChange(of: focusStore.completionShakeTrigger) { _, _ in
+            .onChange(of: focusStore.transitionShakeTrigger) { _, _ in
                 runNotchShake()
             }
         }
@@ -153,13 +168,13 @@ struct NotchRootView: View {
                     Image(systemName: track.source == .spotify ? "dot.radiowaves.left.and.right" : "music.note")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(mediaController.accentColor)
-                } else if isShowingCompletion {
+                } else if transitionBanner == .breakFinished {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.green)
-                } else if hasRunningTimer {
+                } else if hasRunningTimer || transitionBanner == .breakStarted {
                     Circle()
-                        .fill(Color.orange)
+                        .fill(timerAccentColor)
                         .frame(width: 7, height: 7)
                 }
             }
@@ -170,10 +185,16 @@ struct NotchRootView: View {
             Spacer()
                 .frame(width: notchWidth)
 
-            // Right Wing: Live equalizer and/or running focus countdown or completion badge
+            // Right Wing: Live equalizer and/or running focus/break countdown or phase transition pill
             HStack(spacing: 4) {
-                if isShowingCompletion {
-                    Text("Bitti")
+                if transitionBanner == .breakStarted {
+                    Text("Mola")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(breakBlue)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                } else if transitionBanner == .breakFinished {
+                    Text("Hazır")
                         .font(.system(size: 10.5, weight: .semibold))
                         .foregroundStyle(.green)
                         .lineLimit(1)
@@ -181,7 +202,7 @@ struct NotchRootView: View {
                 } else if hasRunningTimer {
                     Text(isMusicPlaying ? focusStore.formattedRemainingMinutes : focusStore.formattedRemaining)
                         .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(timerAccentColor)
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
                 }
@@ -234,7 +255,7 @@ struct NotchRootView: View {
                 } label: {
                     Image(systemName: windowController.isPinned ? "pin.fill" : "pin")
                         .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(windowController.isPinned ? .orange : .white.opacity(0.45))
+                        .foregroundStyle(windowController.isPinned ? timerAccentColor : .white.opacity(0.45))
                         .frame(width: 22, height: 22)
                         .background(Color.white.opacity(0.06), in: Circle())
                 }

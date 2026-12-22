@@ -72,8 +72,8 @@ final class NotchWindowController: ObservableObject {
 
         installMouseMonitors()
 
-        focusStore.onFocusCompleted = { [weak self] in
-            self?.notifyFocusCompleted()
+        focusStore.onPhaseTransition = { [weak self] _ in
+            self?.notifyFocusTransition()
         }
     }
 
@@ -118,10 +118,10 @@ final class NotchWindowController: ObservableObject {
         }
     }
 
-    /// Silent, non-intrusive completion notification: if the island is already expanded,
-    /// switch to the Focus tab to show the completion state; otherwise keep it compact and let
-    /// the notch shake + subtle completion pill notify quietly without stealing screen space.
-    func notifyFocusCompleted() {
+    /// Silent, non-intrusive transition notification: if the island is already expanded,
+    /// switch to the Focus tab so the active phase is visible; otherwise keep it compact
+    /// and let the notch shake + subtle phase pill notify quietly without stealing space.
+    func notifyFocusTransition() {
         if isExpanded {
             activeTab = .focus
         }

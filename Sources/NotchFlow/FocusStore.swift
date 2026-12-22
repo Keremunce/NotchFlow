@@ -3,34 +3,43 @@ import Combine
 import Foundation
 import NotchFlowCore
 
-/// Persistent @MainActor store for BRAC focus sessions.
+enum FocusTransitionBanner: Equatable {
+    case breakStarted
+    case breakFinished
+}
+
+/// Persistent @MainActor store for BRAC / Pomodoro focus sessions and proportional breaks.
 @MainActor
 final class FocusStore: ObservableObject {
-    @Published private(set) var focus: FocusState
+    @Published private(set) var focus: NotchFlowCore.FocusState
     @Published private(set) var now: Date = Date()
-    @Published var justCompletedFocus: Bool = false
-    @Published private(set) var showCompletionBanner: Bool = false
-    @Published private(set) var completionShakeTrigger: Int = 0
+    @Published var justFinishedCycle: Bool = false
+    @Published private(set) var transitionBanner: FocusTransitionBanner?
+    @Published private(set) var transitionShakeTrigger: Int = 0
 
-    var onFocusCompleted: (() -> Void)?
+    var onPhaseTransition: ((FocusCompletionEvent) -> Void)?
 
     private let defaults = UserDefaults.standard
     private let focusStorageKey = "notchflow.focus.state.v1"
     private var tickTimer: Timer?
-    private var completionBannerWorkItem: DispatchWorkItem?
+    private var transitionBannerWorkItem: DispatchWorkItem?
 
     init() {
         if let data = defaults.data(forKey: focusStorageKey),
-           let decoded = try? JSONDecoder().decode(FocusState.self, from: data) {
+           let decoded = try? JSONDecoder().decode(NotchFlowCore.FocusState.self, from: data) {
             self.focus = decoded
         } else {
-            self.focus = FocusState(preset: .ninety, goalText: "")
+            self.focus = NotchFlowCore.FocusState(preset: .ninety, goalText: "")
         }
 
         syncTimer()
     }
 
     // MARK: - Focus Controls
+
+    var isOnBreak: Bool {
+        focus.phase == .onBreak
+    }
 
     var remainingSeconds: TimeInterval {
         focus.remainingSeconds(at: now)
@@ -49,9 +58,10 @@ final class FocusStore: ObservableObject {
     }
 
     func selectPreset(_ preset: FocusPreset) {
-        dismissCompletionBanner()
-        justCompletedFocus = false
+        dismissTransitionBanner()
+        justFinishedCycle = false
         focus.selectPreset(preset)
+        now = Date()
         saveFocus()
         syncTimer()
     }
@@ -62,8 +72,8 @@ final class FocusStore: ObservableObject {
     }
 
     func toggleFocusRunning() {
-        dismissCompletionBanner()
-        justCompletedFocus = false
+        dismissTransitionBanner()
+        justFinishedCycle = false
         if focus.isRunning {
             focus.pause(now: Date())
         } else {
@@ -75,8 +85,8 @@ final class FocusStore: ObservableObject {
     }
 
     func resetFocus() {
-        dismissCompletionBanner()
-        justCompletedFocus = false
+        dismissTransitionBanner()
+        justFinishedCycle = false
         focus.reset()
         now = Date()
         saveFocus()
@@ -104,34 +114,42 @@ final class FocusStore: ObservableObject {
     private func handleTick() {
         let current = Date()
         now = current
-        if focus.completeIfNeeded(now: current) {
-            justCompletedFocus = true
+        if let event = focus.completeIfNeeded(now: current) {
+            justFinishedCycle = (event == .finishedBreak)
             saveFocus()
             syncTimer()
-            triggerSilentCompletionBanner()
-            onFocusCompleted?()
+            triggerSilentVibrateAlert(for: event)
+            onPhaseTransition?(event)
         }
     }
 
-    private func triggerSilentCompletionBanner() {
-        completionBannerWorkItem?.cancel()
-        showCompletionBanner = true
-        completionShakeTrigger += 1
+    private func triggerSilentVibrateAlert(for event: FocusCompletionEvent) {
+        transitionBannerWorkItem?.cancel()
+        transitionBanner = (event == .startedBreak) ? .breakStarted : .breakFinished
+        transitionShakeTrigger += 1
+        performTrackpadHaptic()
 
         let item = DispatchWorkItem { [weak self] in
             Task { @MainActor in
-                self?.dismissCompletionBanner()
+                self?.dismissTransitionBanner()
             }
         }
-        completionBannerWorkItem = item
-        DispatchQueue.main.asyncAfter(deadline: .now() + 4.5, execute: item)
+        transitionBannerWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4.0, execute: item)
     }
 
-    private func dismissCompletionBanner() {
-        completionBannerWorkItem?.cancel()
-        completionBannerWorkItem = nil
-        if showCompletionBanner {
-            showCompletionBanner = false
+    private func performTrackpadHaptic() {
+        NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.09) {
+            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+        }
+    }
+
+    private func dismissTransitionBanner() {
+        transitionBannerWorkItem?.cancel()
+        transitionBannerWorkItem = nil
+        if transitionBanner != nil {
+            transitionBanner = nil
         }
     }
 
@@ -140,5 +158,4 @@ final class FocusStore: ObservableObject {
             defaults.set(encoded, forKey: focusStorageKey)
         }
     }
-
 }
