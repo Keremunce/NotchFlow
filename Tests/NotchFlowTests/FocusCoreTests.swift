@@ -200,10 +200,44 @@ struct NotchFlowCoreTestRunner {
             checkEqual(decoded?.goalText, "Deep work", "decoded goalText")
         }
 
+        run("testAudioMixerGroupingAndSorting") {
+            let apps = [
+                RunningAppSnapshot(pid: 523, bundleID: "com.anthropic.claudefordesktop", name: "Claude", isRegular: true),
+                RunningAppSnapshot(pid: 36604, bundleID: "com.google.Chrome", name: "Google Chrome", isRegular: true),
+                RunningAppSnapshot(pid: 100, bundleID: "com.keremunce.NotchFlow", name: "NotchFlow", isRegular: true),
+                RunningAppSnapshot(pid: 101, bundleID: "com.apple.finder", name: "Finder", isRegular: true)
+            ]
+            let procs = [
+                CoreAudioProcessSnapshot(objectID: 144, pid: 523, bundleID: "com.anthropic.claudefordesktop", isRunningOutput: false),
+                CoreAudioProcessSnapshot(objectID: 146, pid: 1479, bundleID: "com.anthropic.claudefordesktop.helper", isRunningOutput: false),
+                CoreAudioProcessSnapshot(objectID: 147, pid: 1480, bundleID: "com.anthropic.claudefordesktop.helper", isRunningOutput: false),
+                CoreAudioProcessSnapshot(objectID: 156, pid: 36604, bundleID: "com.google.Chrome", isRunningOutput: false),
+                CoreAudioProcessSnapshot(objectID: 157, pid: 36751, bundleID: "com.google.Chrome.helper", isRunningOutput: true)
+            ]
+
+            let entries = AudioMixerLogic.buildAppEntries(
+                apps: apps,
+                processes: procs,
+                modifiedAppIDs: ["com.anthropic.claudefordesktop"]
+            )
+
+            checkEqual(entries.count, 2, "excludes NotchFlow and Finder")
+            checkEqual(entries[0].name, "Google Chrome", "active audio app sorted first")
+            checkEqual(entries[0].isPlayingAudio, true, "helper audio marks parent active")
+            checkEqual(entries[0].processObjectIDs, [156, 157], "includes helper objectID")
+            checkEqual(entries[1].name, "Claude", "modified app sorted ahead of idle")
+            checkEqual(entries[1].processObjectIDs, [144, 146, 147], "groups Claude helpers")
+
+            checkEqual(AudioMixerLogic.volumePercentage(0.3125), 31, "percentage rounding")
+            checkEqual(AudioMixerLogic.effectiveGain(volume: 0.6, isMuted: true), 0.0, "muted gain is 0")
+            check(AudioMixerLogic.shouldTap(volume: 0.8, isMuted: false), "tap needed under 100%")
+            check(!AudioMixerLogic.shouldTap(volume: 1.0, isMuted: false), "no tap at 100% unmuted")
+        }
+
         if failures > 0 {
             fputs("Total failures: \(failures)\n", stderr)
             exit(1)
         }
-        print("All 9 NotchFlowCore tests passed!")
+        print("All 10 NotchFlowCore tests passed!")
     }
 }

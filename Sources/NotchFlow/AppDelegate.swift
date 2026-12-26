@@ -8,6 +8,7 @@ import Foundation
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var mediaController: MediaController!
     private var focusStore: FocusStore!
+    private var audioMixerController: AudioMixerController!
     private var windowController: NotchWindowController!
     private var hotKeyManager: GlobalHotKeyManager!
     private var statusItem: NSStatusItem!
@@ -16,9 +17,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         mediaController = MediaController()
         focusStore = FocusStore()
+        audioMixerController = AudioMixerController()
         windowController = NotchWindowController(
             mediaController: mediaController,
-            focusStore: focusStore
+            focusStore: focusStore,
+            audioMixerController: audioMixerController
         )
 
         hotKeyManager = GlobalHotKeyManager { [weak self] in
@@ -39,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        audioMixerController?.stopAllTaps()
         if let screenObserver {
             NotificationCenter.default.removeObserver(screenObserver)
         }

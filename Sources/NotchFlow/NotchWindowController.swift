@@ -12,6 +12,7 @@ enum ScreenTargetMode: String, CaseIterable {
 enum IslandTab: String, CaseIterable {
     case media = "Müzik"
     case focus = "Odak"
+    case audio = "Ses"
 }
 
 /// Manages the floating NotchPanel lifecycle, hover/click hit-testing, and display switching.
@@ -31,6 +32,7 @@ final class NotchWindowController: ObservableObject {
 
     let mediaController: MediaController
     let focusStore: FocusStore
+    let audioMixerController: AudioMixerController
 
     private let panel: NotchPanel
     private var hostingView: NSHostingView<NotchRootView>!
@@ -45,9 +47,14 @@ final class NotchWindowController: ObservableObject {
     private var hoverCloseWorkItem: DispatchWorkItem?
     private var completionAutoCollapseWorkItem: DispatchWorkItem?
 
-    init(mediaController: MediaController, focusStore: FocusStore) {
+    init(
+        mediaController: MediaController,
+        focusStore: FocusStore,
+        audioMixerController: AudioMixerController
+    ) {
         self.mediaController = mediaController
         self.focusStore = focusStore
+        self.audioMixerController = audioMixerController
 
         let savedModeRaw = UserDefaults.standard.string(forKey: screenModeKey) ?? ""
         let initialMode = ScreenTargetMode(rawValue: savedModeRaw) ?? .notchedPreferred
@@ -62,7 +69,8 @@ final class NotchWindowController: ObservableObject {
             rootView: NotchRootView(
                 windowController: self,
                 mediaController: mediaController,
-                focusStore: focusStore
+                focusStore: focusStore,
+                audioMixerController: audioMixerController
             )
         )
 

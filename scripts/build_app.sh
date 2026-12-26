@@ -63,6 +63,8 @@ cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
     <true/>
     <key>NSAppleEventsUsageDescription</key>
     <string>NotchFlow, Spotify, Apple Music ve tarayıcıdaki YouTube çalma durumunu okuyup kontrol etmek için Automation izni kullanır.</string>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>NotchFlow, açık uygulamaların ses seviyesini ayrı ayrı ayarlamak ve sessize almak için CoreAudio ses erişimi kullanır.</string>
 </dict>
 </plist>
 EOF

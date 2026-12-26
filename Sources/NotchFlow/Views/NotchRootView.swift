@@ -6,6 +6,7 @@ struct NotchRootView: View {
     @ObservedObject var windowController: NotchWindowController
     @ObservedObject var mediaController: MediaController
     @ObservedObject var focusStore: FocusStore
+    @ObservedObject var audioMixerController: AudioMixerController
 
     @State private var shakeOffset: CGFloat = 0
 
@@ -285,6 +286,8 @@ struct NotchRootView: View {
                         focusStore: focusStore,
                         windowController: windowController
                     )
+                case .audio:
+                    AudioMixerView(audioMixer: audioMixerController)
                 }
             }
             .frame(maxHeight: .infinity, alignment: .top)
